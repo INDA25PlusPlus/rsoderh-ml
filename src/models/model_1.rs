@@ -44,7 +44,7 @@ impl Model for SimpleModel {
                 seed,
                 data::IMAGE_SIZE * data::IMAGE_SIZE,
                 10,
-                30,
+                10,
                 6,
             ),
             seed,
@@ -78,6 +78,10 @@ impl Model for SimpleModel {
         println!("Saved model to '{}'", path.to_string_lossy());
 
         Ok(())
+    }
+
+    fn neural_network(&self) -> Option<&NeuralNetwork> {
+        Some(&self.neural_network)
     }
 
     fn evaluate_inputs(&self, inputs: ArrayView2<f32>) -> Array2<f32> {
@@ -210,6 +214,15 @@ impl Model for SimpleModel {
                 output_bias_gradient,
             }
         };
+
+        // dbg!(
+        //     &gradients.input_weight_gradient,
+        //     &gradients.input_bias_gradient,
+        //     &gradients.weight_gradients,
+        //     &gradients.bias_gradients,
+        //     &gradients.output_weight_gradient,
+        //     &gradients.output_bias_gradient,
+        // );
 
         self.neural_network
             .input_weights

@@ -62,20 +62,6 @@ pub fn playground(mut model: Box<dyn Model>) -> anyhow::Result<()> {
         let input_image = input
             .to_shape((data::IMAGE_SIZE, data::IMAGE_SIZE))
             .expect("It haz the correct shape");
-        let output = model.evaluate(input.view());
-        let guessed_digit = output
-            .iter()
-            .enumerate()
-            .max_by(|(_, a), (_, b)| a.total_cmp(b))
-            .expect("Output has length >0")
-            .0;
-
-        let expected = data.test_labels.index_axis(Axis(0), index);
-        let expected_digit = expected
-            .iter()
-            .enumerate()
-            .find_map(|(digit, certainty)| (*certainty == 1.).then_some(digit))
-            .expect("One component is 1.0");
 
         for y in 0..data::IMAGE_SIZE {
             for x in 0..data::IMAGE_SIZE {
@@ -92,6 +78,13 @@ pub fn playground(mut model: Box<dyn Model>) -> anyhow::Result<()> {
             print!("\n");
         }
 
+        let expected = data.test_labels.index_axis(Axis(0), index);
+        let expected_digit = expected
+            .iter()
+            .enumerate()
+            .find_map(|(digit, certainty)| (*certainty == 1.).then_some(digit))
+            .expect("One component is 1.0");
+
         let mut stdout = io::stdout();
 
         stdout
@@ -102,25 +95,76 @@ pub fn playground(mut model: Box<dyn Model>) -> anyhow::Result<()> {
         stdout
             .queue(style::PrintStyledContent(format!("Image {}", index).bold()))?
             .queue(cursor::MoveTo(column, row + 1))?
-            .queue(style::Print(format!("Digit: {}", expected_digit)))?
-            .queue(cursor::MoveTo(column, row + 3))?
-            .queue(style::PrintStyledContent("Probabilities".bold()))?
-            .queue(style::Print(format!(" (guessed {})", guessed_digit)))?;
+            .queue(style::Print(format!("Digit: {}", expected_digit)))?;
 
-        for i in 0..=9 {
+        if let Some(neural_network) = model.neural_network() {
+            let (layour_outputs, output) = neural_network.evaluate_layers(&input.view());
+            let guessed_digit = output
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| a.total_cmp(b))
+                .expect("Output has length >0")
+                .0;
+
             stdout
-                .queue(cursor::MoveTo(column, row + 4 + i))?
-                .queue(style::Print(format!("{}: ", i)))?
-                .queue(style::PrintStyledContent(
-                    format!(
-                        "{:.3}",
-                        // output.get(i as usize).expect("vector has length 10")
-                        output[i as usize]
-                    )
-                    .italic(),
-                ))?;
-        }
+                .queue(cursor::MoveTo(column, row + 3))?
+                .queue(style::PrintStyledContent("Neural network".bold()))?
+                .queue(style::Print(format!(" (guessed {})", guessed_digit)))?
+                .queue(cursor::MoveTo(column + 3, row + 4))?
+                .queue(style::PrintStyledContent("in".dim()))?
+                .queue(cursor::MoveTo(
+                    column + 3 + 2 + 6 * (neural_network.layers_len() as u16 + 2),
+                    row + 4,
+                ))?
+                .queue(style::PrintStyledContent("out".dim()))?;
 
+            for i in 0..=9 {
+                stdout
+                    .queue(cursor::MoveTo(column, row + 5 + i))?
+                    .queue(style::Print(format!("{}: ", i)))?
+                    .queue(style::PrintStyledContent(
+                        format!("{:.3}", input[i as usize]).italic(),
+                    ))?
+                    .queue(cursor::MoveTo(
+                        column + 3 + 6 * (neural_network.layers_len() as u16 + 2),
+                        row + 5 + i,
+                    ))?
+                    .queue(style::PrintStyledContent(
+                        format!("{:.3}", output[i as usize]).italic().green(),
+                    ))?;
+            }
+
+            for i in 0..(neural_network.layer_nodes_len()) {
+                stdout.queue(cursor::MoveTo(column + 8, row + 5 + i as u16))?;
+                for layer in 0..(neural_network.layers_len() + 1) {
+                    stdout.queue(style::PrintStyledContent(
+                        format!(" {:.3}", layour_outputs[(layer, i)]).italic(),
+                    ))?;
+                }
+            }
+        } else {
+            let output = model.evaluate(input.view());
+            let guessed_digit = output
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| a.total_cmp(b))
+                .expect("Output has length >0")
+                .0;
+
+            stdout
+                .queue(cursor::MoveTo(column, row + 3))?
+                .queue(style::PrintStyledContent("Probabilities".bold()))?
+                .queue(style::Print(format!(" (guessed {})", guessed_digit)))?;
+
+            for i in 0..=9 {
+                stdout
+                    .queue(cursor::MoveTo(column, row + 4 + i))?
+                    .queue(style::Print(format!("{}: ", i)))?
+                    .queue(style::PrintStyledContent(
+                        format!("{:.3}", output[i as usize]).italic(),
+                    ))?;
+            }
+        }
         stdout.queue(cursor::RestorePosition)?.flush()?;
 
         println!()

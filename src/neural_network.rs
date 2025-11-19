@@ -1,7 +1,10 @@
 use ndarray::{Array1, Array2, Array3, ArrayView1, ArrayView2, Axis, linalg::Dot};
-use rand::{Rng, SeedableRng};
+use rand::{
+    SeedableRng,
+    distr::{self, Distribution},
+};
 use rand_chacha::ChaCha12Rng;
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 
 use crate::math;
 
@@ -26,13 +29,18 @@ impl NeuralNetwork {
     ) -> Self {
         let mut rng = ChaCha12Rng::seed_from_u64(seed);
 
+        let distr = distr::Uniform::new_inclusive(0.0, 1.0).expect("Range is valid");
+        let mut random_parameter = || -> f32 { distr.sample(&mut rng) };
+
         Self {
-            input_weights: Array2::from_shape_fn((inputs, layer_nodes), |_| rng.random()),
-            input_biases: Array1::from_shape_fn(layer_nodes, |_| rng.random()),
-            weights: Array3::from_shape_fn((layers, layer_nodes, layer_nodes), |_| rng.random()),
-            biases: Array2::from_shape_fn((layers, layer_nodes), |_| rng.random()),
-            output_weights: Array2::from_shape_fn((layer_nodes, outputs), |_| rng.random()),
-            output_biases: Array1::from_shape_fn(outputs, |_| rng.random()),
+            input_weights: Array2::from_shape_fn((inputs, layer_nodes), |_| random_parameter()),
+            input_biases: Array1::from_shape_fn(layer_nodes, |_| random_parameter()),
+            weights: Array3::from_shape_fn((layers, layer_nodes, layer_nodes), |_| {
+                random_parameter()
+            }),
+            biases: Array2::from_shape_fn((layers, layer_nodes), |_| random_parameter()),
+            output_weights: Array2::from_shape_fn((layer_nodes, outputs), |_| random_parameter()),
+            output_biases: Array1::from_shape_fn(outputs, |_| random_parameter()),
         }
     }
 

@@ -5,6 +5,7 @@ use ndarray::{Array1, Array2, ArrayView1, ArrayView2, Axis};
 use crate::{
     data::Dataset,
     math::{self, Percentage},
+    neural_network::NeuralNetwork,
 };
 
 #[derive(Clone, Copy)]
@@ -49,6 +50,10 @@ pub trait Model {
             "models",
             &format!("model_{}.json", Self::model_id()),
         ])
+    }
+
+    fn neural_network(&self) -> Option<&NeuralNetwork> {
+        None
     }
 
     fn evaluate(&self, input: ArrayView1<f32>) -> Array1<f32> {
