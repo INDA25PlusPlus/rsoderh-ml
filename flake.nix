@@ -10,7 +10,7 @@
       self,
       nixpkgs,
       flake-utils,
-      crane
+      crane,
     }:
     flake-utils.lib.eachDefaultSystem (
       system:
@@ -31,7 +31,7 @@
           # Additional environment variables can be set directly
           # MY_CUSTOM_VAR = "some value";
         };
-        
+
         cargoArtifacts = craneLib.buildDepsOnly commonArgs;
         crate = craneLib.buildPackage (
           commonArgs

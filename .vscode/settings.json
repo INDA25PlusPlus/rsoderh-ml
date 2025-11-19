@@ -1,5 +1,10 @@
 {
     "cSpell.words": [
-        "ipetkov"
+        "inplace",
+        "ipetkov",
+        "mapv",
+        "Mnist",
+        "ndarray",
+        "rsoderh"
     ]
 }
