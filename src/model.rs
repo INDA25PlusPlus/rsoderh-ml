@@ -1,3 +1,5 @@
+use std::path::{self, PathBuf};
+
 use ndarray::{Array1, Array2, ArrayView1, ArrayView2, Axis};
 
 use crate::{
@@ -13,14 +15,41 @@ pub struct ModelError {
     pub accuracy: Percentage,
 }
 
-pub trait Model: Sized {
-    const DEFAULT_SEED: u64;
+pub trait Model {
+    fn default_seed() -> u64
+    where
+        Self: Sized;
+    fn model_id() -> u64
+    where
+        Self: Sized;
 
-    fn new() -> Self {
-        Self::from_seed(Self::DEFAULT_SEED)
+    fn new() -> Self
+    where
+        Self: Sized,
+    {
+        // Self::from_seed(Self::DEFAULT_SEED)
+        Self::from_seed(Self::default_seed())
     }
 
-    fn from_seed(seed: u64) -> Self;
+    fn from_seed(seed: u64) -> Self
+    where
+        Self: Sized;
+
+    #[must_use]
+    fn load(&mut self) -> anyhow::Result<()>;
+    #[must_use]
+    fn save(&mut self) -> anyhow::Result<()>;
+
+    fn serialization_path() -> path::PathBuf
+    where
+        Self: Sized,
+    {
+        PathBuf::from_iter(&[
+            "assets",
+            "models",
+            &format!("model_{}.json", Self::model_id()),
+        ])
+    }
 
     fn evaluate(&self, input: ArrayView1<f32>) -> Array1<f32> {
         self.evaluate_inputs(input.insert_axis(Axis(0)))

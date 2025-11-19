@@ -1,5 +1,6 @@
-use std::time::Instant;
+use std::{fs, io::ErrorKind, time::Instant};
 
+use anyhow::anyhow;
 use ndarray::{
     Array1, Array2, Array3, ArrayView1, ArrayView2, ArrayViewMut1, ArrayViewMut2, Axis, linalg::Dot,
 };
@@ -24,7 +25,18 @@ pub struct SimpleModel {
 }
 
 impl Model for SimpleModel {
-    const DEFAULT_SEED: u64 = 2;
+    fn default_seed() -> u64
+    where
+        Self: Sized,
+    {
+        2
+    }
+    fn model_id() -> u64
+    where
+        Self: Sized,
+    {
+        1
+    }
 
     fn from_seed(seed: u64) -> Self {
         Self {
@@ -37,10 +49,35 @@ impl Model for SimpleModel {
             ),
             seed,
             learning_rate: 0.5,
-            training_iterations: 20,
+            training_iterations: 5,
             batch_size: 100,
             batch_count: 50,
         }
+    }
+
+    fn load(&mut self) -> anyhow::Result<()> {
+        let path = Self::serialization_path();
+        let file = fs::File::open(path).map_err(|error| match error.kind() {
+            ErrorKind::NotFound => anyhow!("Model has not been trained yet!"),
+            _ => error.into(),
+        })?;
+        self.neural_network = serde_json::from_reader(file)?;
+
+        Ok(())
+    }
+
+    fn save(&mut self) -> anyhow::Result<()> {
+        let path = Self::serialization_path();
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&path)?;
+        serde_json::to_writer(file, &self.neural_network)?;
+
+        println!("Saved model to '{}'", path.to_string_lossy());
+
+        Ok(())
     }
 
     fn evaluate_inputs(&self, inputs: ArrayView2<f32>) -> Array2<f32> {

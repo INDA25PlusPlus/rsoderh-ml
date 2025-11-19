@@ -1,11 +1,12 @@
 use ndarray::{Array1, Array2, Array3, ArrayView1, ArrayView2, Axis, linalg::Dot};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha12Rng;
+use serde::{Serialize, Deserialize};
 
-use crate::math::sigmoid;
+use crate::math;
 
 /// A simple neural network
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NeuralNetwork {
     pub input_weights: Array2<f32>,
     pub input_biases: Array1<f32>,
@@ -60,18 +61,18 @@ impl NeuralNetwork {
     #[allow(unused)]
     pub fn evaluate(&self, input: ArrayView1<f32>) -> Array1<f32> {
         let mut values = input.dot(&self.input_weights) + &self.input_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         for i in 0..self.layers_len() {
             let weights = self.weights.index_axis(Axis(0), i);
             let biases = self.biases.index_axis(Axis(0), i);
 
             values = values.dot(&weights) + biases;
-            values.mapv_inplace(|value| sigmoid(value));
+            values.mapv_inplace(|value| math::sigmoid(value));
         }
 
         values = values.dot(&self.output_weights) + &self.output_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         values
     }
@@ -80,7 +81,7 @@ impl NeuralNetwork {
     /// i.e. they are stacked as rows.
     pub fn evaluate_inputs(&self, inputs: ArrayView2<f32>) -> Array2<f32> {
         let mut values = inputs.dot(&self.input_weights) + &self.input_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         for i in 0..self.layers_len() {
             // println!("Propagating layer {}/{}", i, self.layers_len());
@@ -88,11 +89,11 @@ impl NeuralNetwork {
             let biases = self.biases.index_axis(Axis(0), i);
 
             values = values.dot(&weights) + biases;
-            values.mapv_inplace(|value| sigmoid(value));
+            values.mapv_inplace(|value| math::sigmoid(value));
         }
 
         values = values.dot(&self.output_weights) + &self.output_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         values
     }
@@ -112,7 +113,7 @@ impl NeuralNetwork {
     pub fn evaluate_layers(&self, input: &ArrayView1<f32>) -> (Array2<f32>, Array1<f32>) {
         let mut layer_inputs = Array2::zeros((self.layers_len() + 1, self.layer_nodes_len()));
         let mut values = input.dot(&self.input_weights) + &self.input_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         for i in 0..self.layers_len() {
             layer_inputs.index_axis_mut(Axis(0), i).assign(&values);
@@ -121,7 +122,7 @@ impl NeuralNetwork {
             let biases = self.biases.index_axis(Axis(0), i);
 
             values = values.dot(&weights) + biases;
-            values.mapv_inplace(|value| sigmoid(value));
+            values.mapv_inplace(|value| math::sigmoid(value));
         }
 
         layer_inputs
@@ -129,7 +130,7 @@ impl NeuralNetwork {
             .assign(&values);
 
         let mut output = values.dot(&self.output_weights) + &self.output_biases;
-        output.mapv_inplace(|value| sigmoid(value));
+        output.mapv_inplace(|value| math::sigmoid(value));
 
         (layer_inputs, output)
     }
@@ -155,7 +156,7 @@ impl NeuralNetwork {
             self.layer_nodes_len(),
         ));
         let mut values = inputs.dot(&self.input_weights) + &self.input_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         for i in 0..self.layers_len() {
             layer_inputs.index_axis_mut(Axis(1), i).assign(&values);
@@ -164,7 +165,7 @@ impl NeuralNetwork {
             let biases = self.biases.index_axis(Axis(0), i);
 
             values = values.dot(&weights) + biases;
-            values.mapv_inplace(|value| sigmoid(value));
+            values.mapv_inplace(|value| math::sigmoid(value));
         }
 
         layer_inputs
@@ -172,7 +173,7 @@ impl NeuralNetwork {
             .assign(&values);
 
         values = values.dot(&self.output_weights) + &self.output_biases;
-        values.mapv_inplace(|value| sigmoid(value));
+        values.mapv_inplace(|value| math::sigmoid(value));
 
         (layer_inputs, values)
     }

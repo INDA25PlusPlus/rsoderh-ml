@@ -5,6 +5,7 @@
         "mapv",
         "Mnist",
         "ndarray",
-        "rsoderh"
+        "rsoderh",
+        "serde"
     ]
 }
