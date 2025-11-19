@@ -45,14 +45,20 @@
           default = crate;
         };
 
-        devShell = pkgs.mkShell {
-          buildInputs = [
-            pkgs.cargo
+        devShell = craneLib.devShell {
+          packages = [
             pkgs.rust-analyzer
           ];
+          
+          env = {
+            # Required by rust-analyzer
+            RUST_SRC_PATH = "${pkgs.rust.packages.stable.rustPlatform.rustLibSrc}";
+          };
         };
 
         formatter = pkgs.nixfmt-tree;
       }
-    );
+    )// {
+        inherit self;
+      };
 }
