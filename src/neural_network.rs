@@ -30,17 +30,23 @@ impl NeuralNetwork {
         let mut rng = ChaCha12Rng::seed_from_u64(seed);
 
         let distr = distr::Uniform::new_inclusive(0.0, 1.0).expect("Range is valid");
-        let mut random_parameter = || -> f32 { distr.sample(&mut rng) };
 
         Self {
-            input_weights: Array2::from_shape_fn((inputs, layer_nodes), |_| random_parameter()),
-            input_biases: Array1::from_shape_fn(layer_nodes, |_| random_parameter()),
-            weights: Array3::from_shape_fn((layers, layer_nodes, layer_nodes), |_| {
-                random_parameter()
+            input_weights: Array2::from_shape_fn((inputs, layer_nodes), |_| {
+                distr.sample(&mut rng) / (layer_nodes * inputs) as f32
             }),
-            biases: Array2::from_shape_fn((layers, layer_nodes), |_| random_parameter()),
-            output_weights: Array2::from_shape_fn((layer_nodes, outputs), |_| random_parameter()),
-            output_biases: Array1::from_shape_fn(outputs, |_| random_parameter()),
+            // input_biases: Array1::from_shape_fn(layer_nodes, |_| distr.sample(&mut rng)),
+            input_biases: Array1::from_shape_fn(layer_nodes, |_| 0.0),
+            weights: Array3::from_shape_fn((layers, layer_nodes, layer_nodes), |_| {
+                distr.sample(&mut rng) / (layer_nodes * layer_nodes) as f32
+            }),
+            // biases: Array2::from_shape_fn((layers, layer_nodes), |_| distr.sample(&mut rng)),
+            biases: Array2::from_shape_fn((layers, layer_nodes), |_| 0.0),
+            output_weights: Array2::from_shape_fn((layer_nodes, outputs), |_| {
+                distr.sample(&mut rng) / (outputs * layer_nodes) as f32
+            }),
+            // output_biases: Array1::from_shape_fn(outputs, |_| distr.sample(&mut rng)),
+            output_biases: Array1::from_shape_fn(outputs, |_| 0.0),
         }
     }
 

@@ -29,7 +29,7 @@ impl Model for SimpleModel {
     where
         Self: Sized,
     {
-        2
+        1
     }
     fn model_id() -> u64
     where
@@ -44,14 +44,14 @@ impl Model for SimpleModel {
                 seed,
                 data::IMAGE_SIZE * data::IMAGE_SIZE,
                 10,
-                10,
-                6,
+                11,
+                1,
             ),
             seed,
-            learning_rate: 0.5,
-            training_iterations: 5,
+            learning_rate: 0.001,
+            training_iterations: 100,
             batch_size: 100,
-            batch_count: 50,
+            batch_count: 100,
         }
     }
 
@@ -73,7 +73,7 @@ impl Model for SimpleModel {
             .create(true)
             .truncate(true)
             .open(&path)?;
-        serde_json::to_writer(file, &self.neural_network)?;
+        serde_json::to_writer_pretty(file, &self.neural_network)?;
 
         println!("Saved model to '{}'", path.to_string_lossy());
 
@@ -104,11 +104,16 @@ impl Model for SimpleModel {
             fn accumulate_layer_gradients(
                 mut error_by_output_derivative: Array1<f32>,
                 weights: &ArrayView2<f32>,
+                input: &ArrayView1<f32>,
+                activation_input: &ArrayView1<f32>,
                 weight_gradients: &mut ArrayViewMut2<f32>,
                 bias_gradients: &mut ArrayViewMut1<f32>,
-                input: &ArrayView1<f32>,
             ) -> Array1<f32> {
                 // d_error / d_out of this layer (before the activation layer)
+                // Correct by 3b1b
+                // error_by_output_derivative = error_by_output_derivative * activation_input
+                //     .mapv(|value| math::sigmoid_derivative(value));
+                // Correct by instructions
                 error_by_output_derivative = error_by_output_derivative
                     .mapv_into(|derivative| math::sigmoid_derivative(derivative));
 
@@ -146,10 +151,10 @@ impl Model for SimpleModel {
 
             let (layer_inputs, outputs) = self.neural_network.evaluate_inputs_layers(&inputs);
 
-            for (((input, expected_output), layer_inputs), output) in inputs
+            for (((input, layer_inputs), expected_output), output) in inputs
                 .axis_iter(Axis(0))
-                .zip(expected_outputs.axis_iter(Axis(0)))
                 .zip(layer_inputs.axis_iter(Axis(0)))
+                .zip(expected_outputs.axis_iter(Axis(0)))
                 .zip(outputs.axis_iter(Axis(0)))
             {
                 // d_error / d_out (out is the output for the current layer)
@@ -162,27 +167,36 @@ impl Model for SimpleModel {
                 error_derivative = accumulate_layer_gradients(
                     error_derivative,
                     &self.neural_network.output_weights.view(),
+                    &layer_input,
+                    &(layer_input.dot(&self.neural_network.output_weights)
+                        + &self.neural_network.output_biases)
+                        .view(),
                     &mut output_weight_gradient.view_mut(),
                     &mut output_bias_gradient.view_mut(),
-                    &layer_input,
                 );
 
                 // Accumulate hidden layer gradients
-                for (((weights, mut weight_gradients), mut bias_gradients), layer_input) in self
+                for (
+                    (((weights, biases), layer_input), mut weight_gradients),
+                    mut bias_gradients,
+                ) in self
                     .neural_network
                     .weights
                     .axis_iter(Axis(0))
+                    .zip(self.neural_network.biases.axis_iter(Axis(0)))
+                    // .zip(layer_inputs.axis_iter(Axis(0)).take(self.neural_network.layers_len()))
+                    .zip(layer_inputs.axis_iter(Axis(0)))
                     .zip(weight_gradients.axis_iter_mut(Axis(0)))
                     .zip(bias_gradients.axis_iter_mut(Axis(0)))
-                    .zip(layer_inputs.axis_iter(Axis(0)))
                     .rev()
                 {
                     error_derivative = accumulate_layer_gradients(
                         error_derivative,
                         &weights,
+                        &layer_input,
+                        &(layer_input.dot(&weights) + &biases).view(),
                         &mut weight_gradients,
                         &mut bias_gradients,
-                        &layer_input,
                     );
                 }
 
@@ -190,20 +204,24 @@ impl Model for SimpleModel {
                 _ = accumulate_layer_gradients(
                     error_derivative,
                     &self.neural_network.input_weights.view(),
+                    &input,
+                    &(input.dot(&self.neural_network.input_weights)
+                        + &self.neural_network.input_biases)
+                        .view(),
                     &mut input_weight_gradient.view_mut(),
                     &mut input_bias_gradient.view_mut(),
-                    &input,
                 );
             }
 
             // Compute averages
-            let layer_count = (self.neural_network.layers_len() + 2) as f32;
-            input_weight_gradient /= layer_count;
-            input_bias_gradient /= layer_count;
-            weight_gradients /= layer_count;
-            bias_gradients /= layer_count;
-            output_weight_gradient /= layer_count;
-            output_bias_gradient /= layer_count;
+            // let layer_count = (self.neural_network.layers_len() + 2) as f32;
+            let input_count = (inputs.len_of(Axis(0))) as f32;
+            input_weight_gradient /= input_count;
+            input_bias_gradient /= input_count;
+            weight_gradients /= input_count;
+            bias_gradients /= input_count;
+            output_weight_gradient /= input_count;
+            output_bias_gradient /= input_count;
 
             ParameterGradients {
                 input_weight_gradient,
@@ -214,15 +232,6 @@ impl Model for SimpleModel {
                 output_bias_gradient,
             }
         };
-
-        // dbg!(
-        //     &gradients.input_weight_gradient,
-        //     &gradients.input_bias_gradient,
-        //     &gradients.weight_gradients,
-        //     &gradients.bias_gradients,
-        //     &gradients.output_weight_gradient,
-        //     &gradients.output_bias_gradient,
-        // );
 
         self.neural_network
             .input_weights
@@ -280,7 +289,6 @@ impl Model for SimpleModel {
                 .take(self.batch_count);
 
             println!("");
-            println!("Created epoch batches");
 
             // let batch_index =
             //     rng.random_range(0..(data.train_data.len_of(Axis(0)) - self.batch_size));

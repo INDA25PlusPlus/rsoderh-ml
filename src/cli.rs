@@ -122,9 +122,9 @@ pub fn playground(mut model: Box<dyn Model>) -> anyhow::Result<()> {
                 stdout
                     .queue(cursor::MoveTo(column, row + 5 + i))?
                     .queue(style::Print(format!("{}: ", i)))?
-                    .queue(style::PrintStyledContent(
-                        format!("{:.3}", input[i as usize]).italic(),
-                    ))?
+                    // .queue(style::PrintStyledContent(
+                    //     format!("{:.3}", input[i as usize]).italic(),
+                    // ))?
                     .queue(cursor::MoveTo(
                         column + 3 + 6 * (neural_network.layers_len() as u16 + 2),
                         row + 5 + i,

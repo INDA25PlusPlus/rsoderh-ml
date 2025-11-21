@@ -57,4 +57,5 @@ pub fn mean_square_error_derivative(
     expected: ArrayView1<f32>,
 ) -> Array1<f32> {
     (&expected - &values) * (2. / values.len_of(Axis(0)) as f32)
+    // (&values - &expected) * 2.
 }
