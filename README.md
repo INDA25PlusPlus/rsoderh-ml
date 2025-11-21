@@ -2,7 +2,7 @@
 
 Here is my neural network, but unfortunately it doesn't really work. When training the biasses just trend to very negative values resulting in the network just outputing zero for all inputs.
 
-It came out to an accuracy of just over 10%, which is _slightly_ better than random guessing. 😎
+It came out to an accuracy of 11.35%, which is _slightly_ better than random guessing. 😎
 
 There is an interactive playground where you can see the outputs of individual images in the training set. You can run it with
 

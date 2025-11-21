@@ -48,7 +48,7 @@ impl Model for SimpleModel {
                 1,
             ),
             seed,
-            learning_rate: 0.001,
+            learning_rate: 0.01,
             training_iterations: 100,
             batch_size: 100,
             batch_count: 100,
